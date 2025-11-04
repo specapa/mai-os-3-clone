@@ -31,19 +31,20 @@ int main(int argc, char **argv) {
     }
 
     const char *shm_in_name  = argv[1];
-    const char *shm_out_name = argv[2];
+    (void)argv[2];
     const char *sem_in_name  = argv[3];
     const char *sem_out_name = argv[4];
 
-    int fd_in  = shm_open(shm_in_name,  O_RDWR, 0);
-    int fd_out = shm_open(shm_out_name, O_RDWR, 0);
-    if (fd_in == -1 || fd_out == -1)
+    int fd = shm_open(shm_in_name, O_RDWR, 0);
+    if (fd == -1)
         err_exit("shm_open child1");
 
-    void *shm_in = mmap(NULL, SHM_SIZE, PROT_READ | PROT_WRITE, MAP_SHARED, fd_in, 0);
-    void *shm_out = mmap(NULL, SHM_SIZE, PROT_READ | PROT_WRITE, MAP_SHARED, fd_out, 0);
-    if (shm_in == MAP_FAILED || shm_out == MAP_FAILED)
+    void *shm_base = mmap(NULL, SHM_SIZE, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
+    if (shm_base == MAP_FAILED)
         err_exit("mmap child1");
+
+    void *shm_in = shm_base;
+    void *shm_out = shm_base;
 
     sem_t *sem_in  = sem_open(sem_in_name, 0);
     sem_t *sem_out = sem_open(sem_out_name, 0);
@@ -86,10 +87,8 @@ int main(int argc, char **argv) {
         free(tmp);
     }
 
-    munmap(shm_in, SHM_SIZE);
-    munmap(shm_out, SHM_SIZE);
-    close(fd_in);
-    close(fd_out);
+    munmap(shm_base, SHM_SIZE);
+    close(fd);
     sem_close(sem_in);
     sem_close(sem_out);
 

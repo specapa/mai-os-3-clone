@@ -92,15 +92,11 @@ static ssize_t read_line(int fd, char *buf, size_t maxlen) {
 
 int main(void) {
     pid_t pid = getpid();
-    char shm_p_c1_name[128], shm_c1_c2_name[128], shm_c2_p_name[128];
+    char shm_p_c1_name[128];
     char sem_p_c1_name[128], sem_c1_c2_name[128], sem_c2_p_name[128];
 
     int n;
     n = snprintf(shm_p_c1_name, sizeof(shm_p_c1_name), "/lab13_shm_p_c1_%d", pid);
-    if (n < 0) fatal_msg_exit("snprintf failed");
-    n = snprintf(shm_c1_c2_name, sizeof(shm_c1_c2_name), "/lab13_shm_c1_c2_%d", pid);
-    if (n < 0) fatal_msg_exit("snprintf failed");
-    n = snprintf(shm_c2_p_name, sizeof(shm_c2_p_name), "/lab13_shm_c2_p_%d", pid);
     if (n < 0) fatal_msg_exit("snprintf failed");
 
     n = snprintf(sem_p_c1_name, sizeof(sem_p_c1_name), "/lab13_sem_p_c1_%d", pid);
@@ -115,10 +111,9 @@ int main(void) {
 
     if (create_and_map_shm(shm_p_c1_name, SHM_SIZE, &shm_p_c1, &fd1) == -1)
         fatal_errno_exit("shm_open p->c1");
-    if (create_and_map_shm(shm_c1_c2_name, SHM_SIZE, &shm_c1_c2, &fd2) == -1)
-        fatal_errno_exit("shm_open c1->c2");
-    if (create_and_map_shm(shm_c2_p_name, SHM_SIZE, &shm_c2_p, &fd3) == -1)
-        fatal_errno_exit("shm_open c2->p");
+
+    shm_c1_c2 = shm_p_c1;
+    shm_c2_p = shm_p_c1;
 
     sem_t *sem_p_c1 = sem_open(sem_p_c1_name, O_CREAT | O_EXCL, 0600, 0);
     sem_t *sem_c1_c2 = sem_open(sem_c1_c2_name, O_CREAT | O_EXCL, 0600, 0);
@@ -130,7 +125,7 @@ int main(void) {
     if (c1 == -1) fatal_errno_exit("fork c1");
     if (c1 == 0) {
         execl("./child1", "child1",
-              shm_p_c1_name, shm_c1_c2_name,
+              shm_p_c1_name, shm_p_c1_name,
               sem_p_c1_name, sem_c1_c2_name,
               (char*)NULL);
         char msg[256];
@@ -143,7 +138,7 @@ int main(void) {
     if (c2 == -1) fatal_errno_exit("fork c2");
     if (c2 == 0) {
         execl("./child2", "child2",
-              shm_c1_c2_name, shm_c2_p_name,
+              shm_p_c1_name, shm_p_c1_name,
               sem_c1_c2_name, sem_c2_p_name,
               (char*)NULL);
         char msg[256];
@@ -210,8 +205,6 @@ int main(void) {
     waitpid(c2, NULL, 0);
 
     munmap(shm_p_c1, SHM_SIZE); close(fd1); shm_unlink(shm_p_c1_name);
-    munmap(shm_c1_c2, SHM_SIZE); close(fd2); shm_unlink(shm_c1_c2_name);
-    munmap(shm_c2_p, SHM_SIZE); close(fd3); shm_unlink(shm_c2_p_name);
 
     sem_close(sem_p_c1); sem_unlink(sem_p_c1_name);
     sem_close(sem_c1_c2); sem_unlink(sem_c1_c2_name);
